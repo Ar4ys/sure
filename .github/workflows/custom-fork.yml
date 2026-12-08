@@ -77,7 +77,18 @@ jobs:
             exit 0
           fi
 
-          base="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-alpha*' --exclude '*-beta*' --exclude '*-rc*')"
+          describe_base() {
+            local tag calver
+            tag="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-alpha*' --exclude '*-beta*' --exclude '*-rc*' "$1")"
+            # Upstream tags a release twice on one commit: the CalVer tag its GitHub release
+            # carries, and a SemVer alias. describe may return either, so prefer the CalVer one,
+            # which release branches and images are named after.
+            calver="$(git tag --points-at "${tag}^{commit}" --list 'v[0-9][0-9][0-9][0-9].*' --sort=-version:refname \
+              | grep -v -e '-alpha' -e '-beta' -e '-rc' | head -n 1 || true)"
+            echo "${calver:-$tag}"
+          }
+
+          base="$(describe_base HEAD)"
           echo "Rebasing custom/current from ${base} onto ${latest}"
 
           # custom/current is about to leave this release, and commits made on it since the
@@ -154,7 +165,14 @@ jobs:
           set -euo pipefail
 
           describe_base() {
-            git describe --tags --abbrev=0 --match 'v*' --exclude '*-alpha*' --exclude '*-beta*' --exclude '*-rc*' "$1"
+            local tag calver
+            tag="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-alpha*' --exclude '*-beta*' --exclude '*-rc*' "$1")"
+            # Upstream tags a release twice on one commit: the CalVer tag its GitHub release
+            # carries, and a SemVer alias. describe may return either, so prefer the CalVer one,
+            # which release branches and images are named after.
+            calver="$(git tag --points-at "${tag}^{commit}" --list 'v[0-9][0-9][0-9][0-9].*' --sort=-version:refname \
+              | grep -v -e '-alpha' -e '-beta' -e '-rc' | head -n 1 || true)"
+            echo "${calver:-$tag}"
           }
 
           git fetch --quiet --no-tags "https://github.com/${UPSTREAM_REPO}.git" 'refs/tags/v*:refs/tags/v*'
