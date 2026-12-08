@@ -509,6 +509,10 @@ class LunchflowItem::Importer
     # successful fetch, so one that keeps failing doesn't leave a gap once the
     # item sync completes, but never goes back before the chosen start date.
     def determine_sync_start_date(lunchflow_account)
+      # A self-hosted Lunch Flow API has no rate limit to protect, and fetching everything lets
+      # changes to old transactions reach us. The windows below only suit lunchflow.app.
+      return Time.at(0).utc if lunchflow_item.custom_base_url?
+
       chosen_start = chosen_start_date
       return chosen_start if history_needed?(lunchflow_account)
 
